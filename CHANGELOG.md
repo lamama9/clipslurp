@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3 - 2026-12-26
+
+- Fixed: cards from before a server restart stayed in the panel, some stuck
+  mid-download. The list now matches the server on every reconnect.
+
 ## 1.0.2 - 2026-12-26
 
 - Fixed: with flask-sock 1.x the server refused the panel's WebSocket, so

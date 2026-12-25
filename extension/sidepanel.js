@@ -36,6 +36,11 @@ function connect() {
   socket.onmessage = (event) => {
     const msg = JSON.parse(event.data);
     if (msg.type === "state") {
+      // A full snapshot, sent on every (re)connect: drop cards the server no
+      // longer knows about, keeping placeholders that exist only in this panel.
+      downloadsById = Object.fromEntries(
+        Object.entries(downloadsById).filter(([id]) => id.startsWith("pending-"))
+      );
       for (const d of msg.downloads) downloadsById[d.id] = d;
     } else if (msg.type === "progress") {
       downloadsById[msg.download.id] = msg.download;
