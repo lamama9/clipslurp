@@ -1,0 +1,26 @@
+
+# --- never commit ---
+node_modules/
+__pycache__/
+*.pyc
+.playwright-mcp/
+graphify-out/
+*.zip
+*.crx
+*.pem
+*.exe
+*.log
+*.bak
+*.tap
+.env*
+*CREDENTIAL*
+*credentials*.ps1
+*vault*.ps1
+*.patch
+
+
+# --- generated per machine ---
+server/settings.json
+native-host/com.reelgrabber.host.json
+native-host/host_launcher.bat
+native-host/host_launcher.sh

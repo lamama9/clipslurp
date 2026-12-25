@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Reel Grabber</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="marquee">
+      <span class="marquee-dot"></span>
+      <h1>REEL&nbsp;GRABBER</h1>
+      <button id="settings-toggle-btn" class="icon-btn ghost" title="Settings">⚙</button>
+    </div>
+    <p class="subtitle">Ctrl+Shift+S on any video tab, or paste a link below.</p>
+  </header>
+
+  <div class="status-row">
+    <span id="server-dot" class="status-dot"></span>
+    <span id="server-status-text">Checking server…</span>
+    <button id="start-server-btn" class="mini-btn" hidden>Start local server</button>
+  </div>
+
+  <div id="settings-panel" class="settings-panel" hidden>
+    <label for="download-dir-input">Download folder</label>
+    <div class="settings-row">
+      <input id="download-dir-input" type="text" placeholder="e.g. D:\Videos\ReelGrabber" autocomplete="off" />
+      <button id="browse-dir-btn" class="mini-btn secondary">Browse…</button>
+      <button id="save-dir-btn" class="mini-btn">Save</button>
+    </div>
+    <p class="hint">
+      "Browse…" opens a real folder picker (via the native host). Or type/paste a full path
+      directly — the folder is created if it doesn't exist yet.
+    </p>
+    <p id="settings-status" class="hint"></p>
+  </div>
+
+  <div class="add-row">
+    <input id="url-input" type="text" placeholder="Paste a video URL…" autocomplete="off" />
+    <button id="paste-now-btn" title="Read clipboard now and grab it" class="icon-btn">📋</button>
+    <button id="add-btn" title="Download this URL">Grab</button>
+  </div>
+  <button id="grab-tab-btn" class="secondary-btn">Grab current tab</button>
+  <button id="clipboard-watch-btn" class="secondary-btn">Auto-grab from clipboard: OFF</button>
+  <p class="hint">
+    Auto-grab checks the clipboard while this panel has focus — click into it after copying if it
+    doesn't fire. The 📋 button always works instantly.
+  </p>
+
+  <div id="server-warning" class="server-warning" hidden>
+    Can't reach the local server on <code>127.0.0.1:5000</code>. Use the button above, or run it
+    yourself with <code>python server.py</code>.
+  </div>
+
+  <main id="downloads"></main>
+
+  <div id="empty-state" class="empty-state">
+    <div class="reel-icon" aria-hidden="true">
+      <div class="reel-hole"></div>
+      <div class="reel-hole"></div>
+      <div class="reel-hole"></div>
+      <div class="reel-hole"></div>
+    </div>
+    <p>Nothing queued yet. Grab a video to see it here.</p>
+  </div>
+
+  <script src="sidepanel.js"></script>
+</body>
+</html>

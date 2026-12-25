@@ -1,0 +1,32 @@
+{
+  "manifest_version": 3,
+  "name": "Reel Grabber",
+  "version": "1.0.2",
+  "description": "Grab the video on the current tab through a local yt-dlp server, with live progress and thumbnails.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArcITWEEjI9w0R7Idrr0X74haKYdoMQa69ecmzoKVl87f1SwUrDLgt3o6WqGoY4VrVXOcGH133lUXeKpfj6v/AK98OTTbtKP4YH4AQ6KvWyw3ttYj+6lS+voB/vQdtuDhpErmVw/tT40jiZZT/ntuACK2a2mvOnWfqLm1xikgYgsFMJ/2xUdzfoN/cWHpeEUNiBJ4HFxWs1UsjLR9gB6WTdno3mazg3CagWudBKf51jfmwe+NEW0HBZbKnOwpWUJFJs0SaEqehtgTs7yb5024GQQI5EBNWA4MpKgIe6NGamfnMAP0ZQjZN0xwOANAe4sf+XU7yqOF+kx6utbqg/SoLQIDAQAB",
+  "permissions": ["activeTab", "tabs", "sidePanel", "storage", "clipboardRead", "nativeMessaging"],
+  "host_permissions": ["http://127.0.0.1:5000/*", "http://localhost:5000/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Reel Grabber"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "commands": {
+    "download-video": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "Send this tab's video to Reel Grabber"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

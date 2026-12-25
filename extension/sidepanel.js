@@ -1,0 +1,455 @@
+const SERVER_HTTP = "http://127.0.0.1:5000";
+const SERVER_WS = "ws://127.0.0.1:5000/ws";
+
+const listEl = document.getElementById("downloads");
+const emptyState = document.getElementById("empty-state");
+const serverWarning = document.getElementById("server-warning");
+const urlInput = document.getElementById("url-input");
+const addBtn = document.getElementById("add-btn");
+const grabTabBtn = document.getElementById("grab-tab-btn");
+const pasteNowBtn = document.getElementById("paste-now-btn");
+const clipboardWatchBtn = document.getElementById("clipboard-watch-btn");
+const settingsToggleBtn = document.getElementById("settings-toggle-btn");
+const settingsPanel = document.getElementById("settings-panel");
+const downloadDirInput = document.getElementById("download-dir-input");
+const browseDirBtn = document.getElementById("browse-dir-btn");
+const saveDirBtn = document.getElementById("save-dir-btn");
+const settingsStatus = document.getElementById("settings-status");
+const serverDot = document.getElementById("server-dot");
+const serverStatusText = document.getElementById("server-status-text");
+const startServerBtn = document.getElementById("start-server-btn");
+
+const NATIVE_HOST_NAME = "com.reelgrabber.host";
+
+const URL_REGEX = /^https?:\/\/\S+$/i;
+
+let downloadsById = {};
+let socket = null;
+
+function connect() {
+  socket = new WebSocket(SERVER_WS);
+
+  socket.onopen = () => {
+    serverWarning.hidden = true;
+  };
+
+  socket.onmessage = (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.type === "state") {
+      for (const d of msg.downloads) downloadsById[d.id] = d;
+    } else if (msg.type === "progress") {
+      downloadsById[msg.download.id] = msg.download;
+    } else if (msg.type === "removed") {
+      delete downloadsById[msg.id];
+    }
+    render();
+  };
+
+  socket.onclose = () => {
+    serverWarning.hidden = false;
+    setTimeout(connect, 1500);
+  };
+
+  socket.onerror = () => socket.close();
+}
+connect();
+
+function formatSpeed(bytesPerSec) {
+  if (!bytesPerSec) return "";
+  const kb = bytesPerSec / 1024;
+  return kb < 1024 ? `${kb.toFixed(0)} KB/s` : `${(kb / 1024).toFixed(1)} MB/s`;
+}
+
+function formatEta(seconds) {
+  if (seconds === null || seconds === undefined) return "";
+  const m = Math.floor(seconds / 60);
+  const s = Math.floor(seconds % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+const STATUS_LABEL = {
+  checking: "Checking link…",
+  starting: "Starting…",
+  downloading: "Downloading",
+  processing: "Finishing up",
+  cancelling: "Stopping…",
+  cancelled: "Stopped",
+  done: "Saved",
+  exists: "Already downloaded",
+  error: "Failed",
+};
+
+const ACTIVE_STATUSES = ["starting", "downloading", "processing", "cancelling"];
+
+function render() {
+  const items = Object.values(downloadsById).sort(
+    (a, b) => (b.startedAt || 0) - (a.startedAt || 0)
+  );
+
+  emptyState.style.display = items.length ? "none" : "block";
+  listEl.innerHTML = "";
+
+  for (const d of items) {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    const statusLabel = STATUS_LABEL[d.status] || d.status;
+    const percentText =
+      d.status === "downloading" ? ` · ${Math.round(d.percent || 0)}%` : "";
+
+    const metaHtml =
+      d.status === "downloading"
+        ? `<span>${formatSpeed(d.speed)}</span><span>ETA ${formatEta(d.eta)}</span>`
+        : d.status === "error"
+        ? `<span class="error-text">${escapeHtml(d.error || "Unknown error")}</span>`
+        : "";
+
+    const isOpenable = (d.status === "done" || d.status === "exists") && d.filepath;
+    const isActive = ACTIVE_STATUSES.includes(d.status);
+
+    card.innerHTML = `
+      <div class="card-top">
+        ${isActive ? `<button class="stop-btn" data-id="${d.id}" title="Stop and delete this download">■ Stop</button>` : ""}
+        <button class="remove-btn" data-id="${d.id}" title="Remove from list">✕</button>
+      </div>
+      <div class="card-body${isOpenable ? " clickable" : ""}" data-id="${d.id}" title="${isOpenable ? "Click to open" : ""}">
+        <img class="thumb" src="${d.thumbnail || ""}" alt="" />
+        <div class="info">
+          <div class="title" title="${escapeHtml(d.title || d.url)}">${escapeHtml(d.title || d.url)}</div>
+          <div class="status ${d.status}">${statusLabel}${percentText}</div>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${Math.min(d.percent || 0, 100)}%"></div>
+          </div>
+          <div class="meta">${metaHtml}</div>
+        </div>
+      </div>
+      <div class="sprockets"></div>
+    `;
+    listEl.appendChild(card);
+  }
+
+  listEl.querySelectorAll(".thumb").forEach((img) => {
+    img.addEventListener("error", () => {
+      img.style.visibility = "hidden";
+    });
+  });
+
+  listEl.querySelectorAll(".stop-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      stopDownload(btn.dataset.id);
+    });
+  });
+
+  listEl.querySelectorAll(".remove-btn").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      removeDownload(btn.dataset.id);
+    });
+  });
+
+  listEl.querySelectorAll(".card-body.clickable").forEach((el) => {
+    el.addEventListener("click", () => openDownload(el.dataset.id));
+  });
+}
+
+async function stopDownload(id) {
+  if (id.startsWith("pending-")) return; // local-only placeholder, nothing to stop server-side
+  try {
+    const res = await fetch(`${SERVER_HTTP}/api/cancel/${id}`, { method: "POST" });
+    if (!res.ok) {
+      let message = `Could not stop that download (HTTP ${res.status}).`;
+      try {
+        const err = await res.json();
+        if (err.error) message = err.error;
+      } catch (e) {
+        // Response wasn't JSON at all — almost always means the server
+        // running is an older version that doesn't have this endpoint yet.
+        message += " The local server may need to be restarted to pick up recent updates.";
+      }
+      alert(message);
+    }
+  } catch (e) {
+    alert("Could not reach the local server.");
+  }
+}
+
+async function removeDownload(id) {
+  delete downloadsById[id]; // optimistic — feels instant
+  render();
+  if (id.startsWith("pending-")) return; // local-only placeholder, nothing on the server yet
+  try {
+    await fetch(`${SERVER_HTTP}/api/download/${id}`, { method: "DELETE" });
+  } catch (e) {
+    // server will resync via websocket state on reconnect
+  }
+}
+
+async function openDownload(id) {
+  try {
+    const res = await fetch(`${SERVER_HTTP}/api/open/${id}`, { method: "POST" });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      alert(err.error || "Could not open the file.");
+    }
+  } catch (e) {
+    alert("Could not reach the local server.");
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+async function submitUrl(url) {
+  if (!url) return;
+
+  // Show something instantly instead of waiting on the server round-trip
+  // (metadata lookup can take a second or two on some sites).
+  const tempId = `pending-${Math.random().toString(36).slice(2)}`;
+  downloadsById[tempId] = {
+    id: tempId,
+    url,
+    title: url,
+    thumbnail: null,
+    status: "checking",
+    percent: 0,
+    startedAt: Date.now() / 1000,
+  };
+  render();
+
+  try {
+    const res = await fetch(`${SERVER_HTTP}/api/download`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url }),
+    });
+    const data = await res.json().catch(() => ({}));
+    delete downloadsById[tempId];
+
+    if (!res.ok) {
+      alert(data.error || "Could not start that download.");
+    } else if (data.duplicate) {
+      // A near-identical request already in flight is handling this one —
+      // nothing to add, and no need to bother the user about it.
+    } else if (data.id) {
+      // Add it now in case the websocket update hasn't arrived yet.
+      downloadsById[data.id] = data;
+    }
+    serverWarning.hidden = true;
+  } catch (e) {
+    downloadsById[tempId].status = "error";
+    downloadsById[tempId].error = "Could not reach the local server.";
+    serverWarning.hidden = false;
+  }
+  render();
+}
+
+addBtn.addEventListener("click", () => {
+  submitUrl(urlInput.value.trim());
+  urlInput.value = "";
+});
+
+urlInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") addBtn.click();
+});
+
+grabTabBtn.addEventListener("click", async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (tab && tab.url) submitUrl(tab.url);
+});
+
+// --- Clipboard: manual "read now" button (always reliable, user gesture) ---
+pasteNowBtn.addEventListener("click", async () => {
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (URL_REGEX.test(text)) {
+      submitUrl(text);
+    } else if (text) {
+      urlInput.value = text;
+      urlInput.focus();
+    }
+  } catch (e) {
+    alert("Couldn't read the clipboard. Click into the panel and try again.");
+  }
+});
+
+// --- Clipboard: optional auto-watch while this panel has focus ---
+// Browsers only allow reading the clipboard from a focused, permitted
+// document, so this can't truly react to a system-wide Ctrl+C — it
+// polls while the panel itself is focused. Use the 📋 button above for
+// a guaranteed one-click grab instead.
+let clipboardWatchOn = false;
+let lastClipboardText = "";
+
+clipboardWatchBtn.addEventListener("click", async () => {
+  clipboardWatchOn = !clipboardWatchOn;
+  clipboardWatchBtn.textContent = `Auto-grab from clipboard: ${clipboardWatchOn ? "ON" : "OFF"}`;
+  clipboardWatchBtn.classList.toggle("active", clipboardWatchOn);
+  if (clipboardWatchOn) {
+    try {
+      lastClipboardText = (await navigator.clipboard.readText()).trim();
+    } catch (e) {
+      lastClipboardText = "";
+    }
+  }
+});
+
+setInterval(async () => {
+  if (!clipboardWatchOn) return;
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (text && text !== lastClipboardText) {
+      lastClipboardText = text;
+      if (URL_REGEX.test(text)) submitUrl(text);
+    }
+  } catch (e) {
+    // No clipboard permission right now (panel not focused) — try again later.
+  }
+}, 1000);
+
+// --- Native messaging: shared helper ---
+// Wraps chrome.runtime.connectNative in a promise so both "start server"
+// and "browse for folder" can share the same connect/error-handling logic.
+function callNativeHost(payload) {
+  return new Promise((resolve, reject) => {
+    let port;
+    try {
+      port = chrome.runtime.connectNative(NATIVE_HOST_NAME);
+    } catch (e) {
+      reject(new Error(
+        "Native messaging host isn't installed yet. Run install_windows.bat " +
+        "(or the mac/linux script) in the native-host folder once, then reload " +
+        "the extension and try again."
+      ));
+      return;
+    }
+
+    let responded = false;
+    port.onMessage.addListener((msg) => {
+      responded = true;
+      resolve(msg);
+    });
+    port.onDisconnect.addListener(() => {
+      // The native host answers once and exits by design — that always
+      // leaves a lastError on disconnect. Reading it here (even when we
+      // already got our answer) is what "consumes" it, so Chrome doesn't
+      // log a spurious "Unchecked runtime.lastError" warning.
+      const lastError = chrome.runtime.lastError;
+      if (!responded) {
+        const detail = lastError && lastError.message
+          ? lastError.message
+          : "No details given by Chrome.";
+        reject(new Error(
+          `Couldn't reach the native messaging host.\n\nChrome said: ${detail}\n\n` +
+          "Run install_windows.bat (or the mac/linux script) in the native-host " +
+          "folder once, then reload this extension and try again."
+        ));
+      }
+    });
+    port.postMessage(payload);
+  });
+}
+
+// --- Server status + "Start local server" ---
+async function checkServerStatus() {
+  try {
+    const res = await fetch(`${SERVER_HTTP}/api/health`);
+    if (res.ok) {
+      serverDot.className = "status-dot up";
+      serverStatusText.textContent = "Local server running";
+      startServerBtn.hidden = true;
+      serverWarning.hidden = true;
+      return;
+    }
+  } catch (e) {
+    // fall through to "down" state below
+  }
+  serverDot.className = "status-dot down";
+  serverStatusText.textContent = "Local server not running";
+  startServerBtn.hidden = false;
+}
+checkServerStatus();
+setInterval(checkServerStatus, 3000);
+
+startServerBtn.addEventListener("click", async () => {
+  startServerBtn.disabled = true;
+  startServerBtn.textContent = "Starting…";
+  try {
+    const msg = await callNativeHost({ action: "start" });
+    if (msg.status === "error") {
+      alert(msg.error || "Could not start the server.");
+    }
+    // "started" or "already_running": let the status poll pick it up in a
+    // couple of seconds — the server takes a moment to bind its port.
+    setTimeout(checkServerStatus, 1500);
+  } catch (e) {
+    alert(e.message);
+  }
+  startServerBtn.disabled = false;
+  startServerBtn.textContent = "Start local server";
+});
+
+// --- Settings: download folder ---
+browseDirBtn.addEventListener("click", async () => {
+  browseDirBtn.disabled = true;
+  browseDirBtn.textContent = "Opening…";
+  try {
+    const msg = await callNativeHost({ action: "browse_folder" });
+    if (msg.status === "picked" && msg.path) {
+      downloadDirInput.value = msg.path;
+      saveDirBtn.click();
+    } else if (msg.status === "error") {
+      alert(msg.error || "Could not open the folder picker.");
+    }
+    // "cancelled": user closed the dialog without picking — nothing to do.
+  } catch (e) {
+    alert(e.message);
+  }
+  browseDirBtn.disabled = false;
+  browseDirBtn.textContent = "Browse…";
+});
+
+settingsToggleBtn.addEventListener("click", async () => {
+  const opening = settingsPanel.hidden;
+  settingsPanel.hidden = !opening;
+  if (opening) {
+    settingsStatus.textContent = "";
+    settingsStatus.className = "hint";
+    try {
+      const res = await fetch(`${SERVER_HTTP}/api/settings`);
+      const data = await res.json();
+      downloadDirInput.value = data.download_dir || "";
+    } catch (e) {
+      settingsStatus.textContent = "Can't reach the server to load the current folder.";
+      settingsStatus.className = "hint error";
+    }
+  }
+});
+
+saveDirBtn.addEventListener("click", async () => {
+  const dir = downloadDirInput.value.trim();
+  if (!dir) return;
+  settingsStatus.textContent = "Saving…";
+  settingsStatus.className = "hint";
+  try {
+    const res = await fetch(`${SERVER_HTTP}/api/settings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ download_dir: dir }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      settingsStatus.textContent = data.error || "Could not save that folder.";
+      settingsStatus.className = "hint error";
+    } else {
+      settingsStatus.textContent = `Saved. New downloads go to: ${data.download_dir}`;
+      settingsStatus.className = "hint success";
+    }
+  } catch (e) {
+    settingsStatus.textContent = "Can't reach the local server.";
+    settingsStatus.className = "hint error";
+  }
+});

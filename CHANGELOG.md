@@ -1,0 +1,19 @@
+# Changelog
+
+## 1.0.2 - 2026-12-26
+
+- Fixed: with flask-sock 1.x the server refused the panel's WebSocket, so
+  the red "Can't reach the local server" box stayed up and live progress
+  never arrived. The extension's origin is now allowed explicitly.
+- yt-dlp can now use Node.js (or deno) for YouTube, and setup installs its
+  JavaScript solver package.
+- Security: the local server now refuses requests from web pages. Before,
+  any open site could start downloads or change the download folder.
+- Machine-specific generated files are no longer tracked in git.
+
+## 1.0.1 - 2026-12-26
+
+- Fixed: "Start local server" reported success even when the server crashed
+  on launch. It now waits for the server to answer, and names any missing
+  Python packages with the command that installs them.
+- `install_windows.bat` now installs the server's Python packages.
