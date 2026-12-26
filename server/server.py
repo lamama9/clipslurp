@@ -88,6 +88,11 @@ downloads = {}
 ws_clients = set()
 state_lock = threading.Lock()
 
+# A WebSocket connection has one shared compressor and isn't thread-safe:
+# parallel downloads sending at once garble each other's messages. Every
+# send must hold this lock. Take it before state_lock, never after.
+send_lock = threading.Lock()
+
 # Serializes the entire "look up this video, check for a duplicate,
 # register a new entry" sequence so two near-simultaneous requests
 # (e.g. the keyboard shortcut and a clipboard auto-grab both firing on
@@ -103,15 +108,16 @@ cancel_events = {}
 
 def broadcast(payload):
     """Send a JSON payload to every connected side-panel WebSocket."""
-    message = json.dumps(payload)
     dead_clients = []
-    with state_lock:
-        clients = list(ws_clients)
-    for ws in clients:
-        try:
-            ws.send(message)
-        except Exception:
-            dead_clients.append(ws)
+    with send_lock:
+        message = json.dumps(payload)
+        with state_lock:
+            clients = list(ws_clients)
+        for ws in clients:
+            try:
+                ws.send(message)
+            except Exception:
+                dead_clients.append(ws)
     if dead_clients:
         with state_lock:
             for ws in dead_clients:
@@ -120,11 +126,12 @@ def broadcast(payload):
 
 @sock.route("/ws")
 def ws_handler(ws):
-    with state_lock:
-        ws_clients.add(ws)
-        current_state = list(downloads.values())
-    ws.send(json.dumps({"type": "state", "downloads": current_state}))
     try:
+        with send_lock:
+            with state_lock:
+                ws_clients.add(ws)
+                current_state = list(downloads.values())
+            ws.send(json.dumps({"type": "state", "downloads": current_state}))
         while True:
             if ws.receive() is None:
                 break

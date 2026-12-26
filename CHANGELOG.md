@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 - 2026-12-26
+
+- Fixed: several downloads running at once could garble progress messages,
+  logging "Uncaught SyntaxError ... in JSON" and freezing cards.
+
 ## 1.0.3 - 2026-12-26
 
 - Fixed: cards from before a server restart stayed in the panel, some stuck
