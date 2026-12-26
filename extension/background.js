@@ -29,6 +29,6 @@ chrome.commands.onCommand.addListener(async (command) => {
   } catch (err) {
     // Side panel shows a friendly version of this if it's open;
     // this console line helps when debugging with the panel closed.
-    console.error("Reel Grabber: could not reach local server.", err);
+    console.error("Clipslurp: could not reach local server.", err);
   }
 });

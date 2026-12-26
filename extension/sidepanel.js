@@ -19,7 +19,7 @@ const serverDot = document.getElementById("server-dot");
 const serverStatusText = document.getElementById("server-status-text");
 const startServerBtn = document.getElementById("start-server-btn");
 
-const NATIVE_HOST_NAME = "com.reelgrabber.host";
+const NATIVE_HOST_NAME = "com.clipslurp.host";
 
 const URL_REGEX = /^https?:\/\/\S+$/i;
 

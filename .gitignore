@@ -21,6 +21,6 @@ graphify-out/
 
 # --- generated per machine ---
 server/settings.json
-native-host/com.reelgrabber.host.json
+native-host/com.clipslurp.host.json
 native-host/host_launcher.bat
 native-host/host_launcher.sh

@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 - 2026-12-26
+
+- Renamed from Reel Grabber to Clipslurp. If you used an earlier version, run
+  the setup in `native-host` again and reload the extension.
+- The default download folder is now `Downloads/clipslurp`. A folder you chose
+  yourself is kept.
+
 ## 1.0.4 - 2026-12-26
 
 - Fixed: several downloads running at once could garble progress messages,

@@ -2,7 +2,7 @@
 setlocal
 set SCRIPT_DIR=%~dp0
 
-echo Reel Grabber - native messaging host setup
+echo Clipslurp - native messaging host setup
 echo ============================================
 echo.
 
@@ -31,7 +31,7 @@ if errorlevel 1 (
 )
 
 echo Registering the host with Chrome for your user account...
-reg add "HKCU\Software\Google\Chrome\NativeMessagingHosts\com.reelgrabber.host" /ve /t REG_SZ /d "%SCRIPT_DIR%com.reelgrabber.host.json" /f
+reg add "HKCU\Software\Google\Chrome\NativeMessagingHosts\com.clipslurp.host" /ve /t REG_SZ /d "%SCRIPT_DIR%com.clipslurp.host.json" /f
 
 echo.
 echo Done. Reload the extension at chrome://extensions, then try

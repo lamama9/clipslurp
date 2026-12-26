@@ -1,11 +1,11 @@
-# Reel Grabber
+# Clipslurp
 
 A Chrome extension that downloads the video on your current tab with one
 shortcut, using [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your own
 computer. It works with YouTube, Instagram, Facebook and the many other sites
 yt-dlp supports.
 
-![Reel Grabber side panel with a finished download](docs/screenshot.png)
+![Clipslurp side panel with a finished download](docs/screenshot.png)
 
 ## Features
 
@@ -33,7 +33,7 @@ yt-dlp supports.
 Download the ZIP from the green **Code** button and extract it, or clone it:
 
 ```bash
-git clone https://github.com/lamama9/reel-grabber.git
+git clone https://github.com/lamama9/clipslurp.git
 ```
 
 Keep the folder somewhere permanent, because Chrome runs the extension from it.
@@ -60,12 +60,12 @@ you move the folder or switch to another user account, run it again.
 
 ## Use
 
-1. Click the Reel Grabber icon to open the side panel.
+1. Click the Clipslurp icon to open the side panel.
 2. If the status dot is red, click **Start local server**. On Windows a console
    window opens; closing it stops the server.
 3. Go to a video and press `Ctrl+Shift+S`, or paste a link and click **Grab**.
 
-Videos are saved to `Downloads/reel-grabber` in your home folder. Click ⚙ to
+Videos are saved to `Downloads/clipslurp` in your home folder. Click ⚙ to
 choose another folder. To change the shortcut, open `chrome://extensions/shortcuts`.
 
 ## Troubleshooting
@@ -77,7 +77,7 @@ choose another folder. To change the shortcut, open `chrome://extensions/shortcu
 | The server window closes immediately | Run `python server/server.py` in a terminal to see the error. |
 | A site stopped working | Update yt-dlp: `python -m pip install -U "yt-dlp[default]"`, then restart the server. |
 | Video and audio aren't merged | Check that `ffmpeg -version` works in a terminal. |
-| A private or friends-only video fails | Not supported: Reel Grabber doesn't use your browser login. |
+| A private or friends-only video fails | Not supported: Clipslurp doesn't use your browser login. |
 
 ## How it works
 

@@ -1,5 +1,5 @@
 """
-Reel Grabber — local download server
+Clipslurp — local download server
 -------------------------------------
 Runs on your own machine at http://127.0.0.1:5000 and talks to the
 Chrome extension. It uses yt-dlp to fetch a video's info (title,
@@ -9,7 +9,7 @@ streaming progress to any connected extension over a WebSocket.
 Start it with:
     python server.py
 
-Videos are saved to ~/Downloads/reel-grabber by default. Change it
+Videos are saved to ~/Downloads/clipslurp by default. Change it
 from the extension's Settings, or edit settings.json next to this file.
 """
 
@@ -57,7 +57,7 @@ JS_RUNTIMES = {"deno": {}, "node": {}}
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SETTINGS_PATH = os.path.join(SCRIPT_DIR, "settings.json")
-DEFAULT_DOWNLOAD_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "reel-grabber")
+DEFAULT_DOWNLOAD_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "clipslurp")
 
 # Mutable at runtime (via /api/settings), so it's kept in a dict rather
 # than a plain module-level constant.
@@ -306,7 +306,7 @@ def update_settings():
     try:
         os.makedirs(new_dir, exist_ok=True)
         # Make sure we can actually write here before committing to it.
-        probe = os.path.join(new_dir, ".reel-grabber-write-test")
+        probe = os.path.join(new_dir, ".clipslurp-write-test")
         with open(probe, "w") as f:
             f.write("ok")
         os.remove(probe)
@@ -439,5 +439,5 @@ def open_download(dl_id):
 
 
 if __name__ == "__main__":
-    print(f"Reel Grabber server running. Saving downloads to: {CONFIG['download_dir']}")
+    print(f"Clipslurp server running. Saving downloads to: {CONFIG['download_dir']}")
     app.run(host="127.0.0.1", port=5000, threaded=True)

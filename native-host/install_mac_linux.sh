@@ -1,9 +1,9 @@
 #!/bin/bash
-# One-time setup so Chrome can launch the Reel Grabber server for you.
+# One-time setup so Chrome can launch the Clipslurp server for you.
 set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-echo "Reel Grabber - native messaging host setup"
+echo "Clipslurp - native messaging host setup"
 echo "============================================"
 
 echo "Creating launcher..."
@@ -22,7 +22,7 @@ else
   TARGET_DIR="$HOME/.config/google-chrome/NativeMessagingHosts"
 fi
 mkdir -p "$TARGET_DIR"
-cp "$SCRIPT_DIR/com.reelgrabber.host.json" "$TARGET_DIR/com.reelgrabber.host.json"
+cp "$SCRIPT_DIR/com.clipslurp.host.json" "$TARGET_DIR/com.clipslurp.host.json"
 
 echo
 echo "Done. Reload the extension at chrome://extensions, then try"

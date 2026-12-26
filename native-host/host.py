@@ -1,5 +1,5 @@
 """
-Reel Grabber — native messaging host
+Clipslurp — native messaging host
 -------------------------------------
 This is the small bridge that lets the Chrome extension launch the
 Python server. Chrome extensions can't start native programs directly;
@@ -121,7 +121,7 @@ def browse_folder():
             ps_script = (
                 "Add-Type -AssemblyName System.Windows.Forms;"
                 "$f = New-Object System.Windows.Forms.FolderBrowserDialog;"
-                "$f.Description = 'Choose a folder for Reel Grabber downloads';"
+                "$f.Description = 'Choose a folder for Clipslurp downloads';"
                 "if ($f.ShowDialog() -eq 'OK') { Write-Output $f.SelectedPath }"
             )
             result = subprocess.run(
@@ -130,7 +130,7 @@ def browse_folder():
             )
             path = result.stdout.strip()
         elif system == "Darwin":
-            script = 'POSIX path of (choose folder with prompt "Choose a folder for Reel Grabber downloads")'
+            script = 'POSIX path of (choose folder with prompt "Choose a folder for Clipslurp downloads")'
             result = subprocess.run(
                 ["osascript", "-e", script],
                 capture_output=True, text=True, timeout=120,
@@ -140,7 +140,7 @@ def browse_folder():
             # Linux: try zenity, then kdialog — whichever is installed.
             path = ""
             for cmd in (
-                ["zenity", "--file-selection", "--directory", "--title=Choose a folder for Reel Grabber downloads"],
+                ["zenity", "--file-selection", "--directory", "--title=Choose a folder for Clipslurp downloads"],
                 ["kdialog", "--getexistingdirectory"],
             ):
                 try:
