@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#17191e"/>
+  <!-- film frame, its corner being pulled up into the straw -->
+  <path d="M24 50H50C62 50 68 46 73 38L89 50C83 58 88 66 88 76V106a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8V58a8 8 0 0 1 8-8Z" fill="#ff4d5e"/>
+  <g fill="#17191e"><rect x="23" y="56" width="9" height="7" rx="2"/><rect x="39" y="56" width="9" height="7" rx="2"/><rect x="23" y="101" width="9" height="7" rx="2"/><rect x="39.300" y="101" width="9" height="7" rx="2"/><rect x="55.700" y="101" width="9" height="7" rx="2"/><rect x="72" y="101" width="9" height="7" rx="2"/></g>
+  <path d="M44 73V91L61 82Z" fill="#fff6e5" stroke="#fff6e5" stroke-width="5" stroke-linejoin="round"/>
+  <!-- bendy straw -->
+  <clipPath id="s"><path d="M70 42L88.500 17.300Q92 12 99 12H118V32H103L90 54Z"/></clipPath>
+  <g clip-path="url(#s)"><rect width="128" height="128" fill="#ffb020"/>
+  <g stroke="#fff6e5" stroke-width="6"><path d="M72 28L104 44"/><path d="M82 13L112 34"/><path d="M106 4V40"/></g></g>
+</svg>

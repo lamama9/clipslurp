@@ -399,25 +399,9 @@ body {
   margin-top: 40px;
 }
 
-.reel-icon {
-  width: 44px;
-  height: 44px;
+.empty-icon {
+  display: block;
+  width: 56px;
+  height: 56px;
   margin: 0 auto 10px;
-  border-radius: 50%;
-  border: 3px solid #33363d;
-  position: relative;
-  display: grid;
-  place-items: center;
 }
-
-.reel-hole {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #33363d;
-}
-.reel-hole:nth-child(1) { top: 4px; left: 50%; transform: translateX(-50%); }
-.reel-hole:nth-child(2) { bottom: 4px; left: 50%; transform: translateX(-50%); }
-.reel-hole:nth-child(3) { left: 4px; top: 50%; transform: translateY(-50%); }
-.reel-hole:nth-child(4) { right: 4px; top: 50%; transform: translateY(-50%); }

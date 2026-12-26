@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1 - 2026-12-26
+
+- New icon to match the name: a film frame being slurped up a straw.
+
 ## 1.1.0 - 2026-12-26
 
 - Renamed from Reel Grabber to Clipslurp. If you used an earlier version, run

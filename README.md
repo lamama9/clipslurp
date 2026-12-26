@@ -1,4 +1,4 @@
-# Clipslurp
+# <img src="extension/icons/icon128.png" width="40" alt=""> Clipslurp
 
 A Chrome extension that downloads the video on your current tab with one
 shortcut, using [yt-dlp](https://github.com/yt-dlp/yt-dlp) on your own
