@@ -15,6 +15,10 @@ const downloadDirInput = document.getElementById("download-dir-input");
 const browseDirBtn = document.getElementById("browse-dir-btn");
 const saveDirBtn = document.getElementById("save-dir-btn");
 const settingsStatus = document.getElementById("settings-status");
+const useCookiesCheckbox = document.getElementById("use-cookies-checkbox");
+const cookiesBrowserRow = document.getElementById("cookies-browser-row");
+const cookiesBrowserSelect = document.getElementById("cookies-browser-select");
+const saveCookiesBtn = document.getElementById("save-cookies-btn");
 const serverDot = document.getElementById("server-dot");
 const serverStatusText = document.getElementById("server-status-text");
 const startServerBtn = document.getElementById("start-server-btn");
@@ -417,6 +421,16 @@ browseDirBtn.addEventListener("click", async () => {
   browseDirBtn.textContent = "Browse…";
 });
 
+function applyCookiesUi(useCookies, browser) {
+  useCookiesCheckbox.checked = !!useCookies;
+  cookiesBrowserRow.hidden = !useCookies;
+  if (browser) cookiesBrowserSelect.value = browser;
+}
+
+useCookiesCheckbox.addEventListener("change", () => {
+  cookiesBrowserRow.hidden = !useCookiesCheckbox.checked;
+});
+
 settingsToggleBtn.addEventListener("click", async () => {
   const opening = settingsPanel.hidden;
   settingsPanel.hidden = !opening;
@@ -427,8 +441,9 @@ settingsToggleBtn.addEventListener("click", async () => {
       const res = await fetch(`${SERVER_HTTP}/api/settings`);
       const data = await res.json();
       downloadDirInput.value = data.download_dir || "";
+      applyCookiesUi(data.use_browser_cookies, data.cookies_browser || "chrome");
     } catch (e) {
-      settingsStatus.textContent = "Can't reach the server to load the current folder.";
+      settingsStatus.textContent = "Can't reach the server to load the current settings.";
       settingsStatus.className = "hint error";
     }
   }
@@ -451,6 +466,36 @@ saveDirBtn.addEventListener("click", async () => {
       settingsStatus.className = "hint error";
     } else {
       settingsStatus.textContent = `Saved. New downloads go to: ${data.download_dir}`;
+      settingsStatus.className = "hint success";
+    }
+  } catch (e) {
+    settingsStatus.textContent = "Can't reach the local server.";
+    settingsStatus.className = "hint error";
+  }
+});
+
+saveCookiesBtn.addEventListener("click", async () => {
+  settingsStatus.textContent = "Saving…";
+  settingsStatus.className = "hint";
+  try {
+    const res = await fetch(`${SERVER_HTTP}/api/settings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        use_browser_cookies: useCookiesCheckbox.checked,
+        cookies_browser: cookiesBrowserSelect.value,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      settingsStatus.textContent = data.error || "Could not save cookie settings.";
+      settingsStatus.className = "hint error";
+    } else {
+      applyCookiesUi(data.use_browser_cookies, data.cookies_browser);
+      const msg = data.use_browser_cookies
+        ? `Cookies enabled (${data.cookies_browser}).`
+        : "Browser cookies disabled.";
+      settingsStatus.textContent = msg;
       settingsStatus.className = "hint success";
     }
   } catch (e) {

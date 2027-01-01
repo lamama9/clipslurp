@@ -32,6 +32,33 @@
       "Browse…" opens a real folder picker (via the native host). Or type/paste a full path
       directly — the folder is created if it doesn't exist yet.
     </p>
+
+    <div class="settings-section">
+      <label class="checkbox-label">
+        <input type="checkbox" id="use-cookies-checkbox" />
+        Use browser cookies
+      </label>
+      <div class="settings-row cookies-row" id="cookies-browser-row" hidden>
+        <label for="cookies-browser-select" class="inline-label">Browser</label>
+        <select id="cookies-browser-select">
+          <option value="chrome">Chrome</option>
+          <option value="edge">Edge</option>
+          <option value="firefox">Firefox</option>
+          <option value="brave">Brave</option>
+          <option value="chromium">Chromium</option>
+          <option value="opera">Opera</option>
+          <option value="vivaldi">Vivaldi</option>
+          <option value="safari">Safari</option>
+        </select>
+        <button id="save-cookies-btn" class="mini-btn">Save</button>
+      </div>
+      <p class="hint">
+        Needed for sites that require login (private / members-only videos).
+        Close the browser completely if yt-dlp says the cookie database is locked
+        (common on Windows with Chrome).
+      </p>
+    </div>
+
     <p id="settings-status" class="hint"></p>
   </div>
 

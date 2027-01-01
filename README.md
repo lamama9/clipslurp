@@ -66,7 +66,8 @@ you move the folder or switch to another user account, run it again.
 3. Go to a video and press `Ctrl+Shift+S`, or paste a link and click **Grab**.
 
 Videos are saved to `Downloads/clipslurp` in your home folder. Click ⚙ to
-choose another folder. To change the shortcut, open `chrome://extensions/shortcuts`.
+choose another folder or turn on **Use browser cookies** (for sites that
+require login). To change the shortcut, open `chrome://extensions/shortcuts`.
 
 ## Troubleshooting
 
@@ -77,7 +78,7 @@ choose another folder. To change the shortcut, open `chrome://extensions/shortcu
 | The server window closes immediately | Run `python server/server.py` in a terminal to see the error. |
 | A site stopped working | Update yt-dlp: `python -m pip install -U "yt-dlp[default]"`, then restart the server. |
 | Video and audio aren't merged | Check that `ffmpeg -version` works in a terminal. |
-| A private or friends-only video fails | Not supported: Clipslurp doesn't use your browser login. |
+| A private / members-only video fails | Open Settings (⚙) and enable **Use browser cookies**. Pick the browser you are logged in with. On Windows you may need to fully quit the browser first (cookie DB lock). |
 
 ## How it works
 

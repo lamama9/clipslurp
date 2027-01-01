@@ -61,7 +61,11 @@ DEFAULT_DOWNLOAD_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "clips
 
 # Mutable at runtime (via /api/settings), so it's kept in a dict rather
 # than a plain module-level constant.
-CONFIG = {"download_dir": DEFAULT_DOWNLOAD_DIR}
+CONFIG = {
+    "download_dir": DEFAULT_DOWNLOAD_DIR,
+    "use_browser_cookies": False,
+    "cookies_browser": "chrome",  # chrome | edge | firefox | brave | chromium | opera | vivaldi | safari
+}
 
 
 def load_settings():
@@ -71,6 +75,10 @@ def load_settings():
                 saved = json.load(f)
             if saved.get("download_dir"):
                 CONFIG["download_dir"] = saved["download_dir"]
+            if "use_browser_cookies" in saved:
+                CONFIG["use_browser_cookies"] = bool(saved["use_browser_cookies"])
+            if saved.get("cookies_browser"):
+                CONFIG["cookies_browser"] = str(saved["cookies_browser"]).lower()
         except Exception:
             pass  # fall back to the default silently
     os.makedirs(CONFIG["download_dir"], exist_ok=True)
@@ -78,7 +86,15 @@ def load_settings():
 
 def save_settings():
     with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
-        json.dump({"download_dir": CONFIG["download_dir"]}, f)
+        json.dump(
+            {
+                "download_dir": CONFIG["download_dir"],
+                "use_browser_cookies": CONFIG["use_browser_cookies"],
+                "cookies_browser": CONFIG["cookies_browser"],
+            },
+            f,
+            indent=2,
+        )
 
 
 load_settings()
@@ -269,6 +285,10 @@ def run_download(dl_id, url):
         "restrictfilenames": False,
         "js_runtimes": JS_RUNTIMES,
     }
+    if CONFIG.get("use_browser_cookies"):
+        browser = (CONFIG.get("cookies_browser") or "chrome").lower()
+        # yt-dlp accepts a tuple: (browser_name,) or (browser_name, profile, keyring, ...)
+        ydl_opts["cookiesfrombrowser"] = (browser,)
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
@@ -294,28 +314,54 @@ def health():
 
 @app.route("/api/settings", methods=["GET"])
 def get_settings():
-    return jsonify({"download_dir": CONFIG["download_dir"]})
+    return jsonify(
+        {
+            "download_dir": CONFIG["download_dir"],
+            "use_browser_cookies": CONFIG["use_browser_cookies"],
+            "cookies_browser": CONFIG["cookies_browser"],
+        }
+    )
 
 
 @app.route("/api/settings", methods=["POST"])
 def update_settings():
     data = request.get_json(force=True, silent=True) or {}
-    new_dir = (data.get("download_dir") or "").strip()
-    if not new_dir:
-        return jsonify({"error": "No folder given."}), 400
-    try:
-        os.makedirs(new_dir, exist_ok=True)
-        # Make sure we can actually write here before committing to it.
-        probe = os.path.join(new_dir, ".clipslurp-write-test")
-        with open(probe, "w") as f:
-            f.write("ok")
-        os.remove(probe)
-    except Exception as exc:
-        return jsonify({"error": f"Can't use that folder: {exc}"}), 400
 
-    CONFIG["download_dir"] = new_dir
+    # Download folder (optional in this request — may only be updating cookies)
+    new_dir = (data.get("download_dir") or "").strip()
+    if new_dir:
+        try:
+            os.makedirs(new_dir, exist_ok=True)
+            # Make sure we can actually write here before committing to it.
+            probe = os.path.join(new_dir, ".clipslurp-write-test")
+            with open(probe, "w") as f:
+                f.write("ok")
+            os.remove(probe)
+        except Exception as exc:
+            return jsonify({"error": f"Can't use that folder: {exc}"}), 400
+        CONFIG["download_dir"] = new_dir
+
+    if "use_browser_cookies" in data:
+        CONFIG["use_browser_cookies"] = bool(data["use_browser_cookies"])
+
+    if data.get("cookies_browser"):
+        browser = str(data["cookies_browser"]).lower().strip()
+        allowed = {
+            "chrome", "chromium", "edge", "firefox", "brave",
+            "opera", "vivaldi", "safari",
+        }
+        if browser not in allowed:
+            return jsonify({"error": f"Unknown browser: {browser}"}), 400
+        CONFIG["cookies_browser"] = browser
+
     save_settings()
-    return jsonify({"download_dir": CONFIG["download_dir"]})
+    return jsonify(
+        {
+            "download_dir": CONFIG["download_dir"],
+            "use_browser_cookies": CONFIG["use_browser_cookies"],
+            "cookies_browser": CONFIG["cookies_browser"],
+        }
+    )
 
 
 @app.route("/api/download", methods=["POST"])

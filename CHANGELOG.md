@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0 - 2027-01-01
+
+- Added optional **browser cookies** support (Settings → Use browser cookies).
+  Lets yt-dlp use your Chrome / Edge / Firefox / … login session so protected
+  or members-only videos (e.g. Wix / academy sites) can be downloaded.
+  Close the browser completely if yt-dlp says the cookie database is locked
+  (common on Windows with Chrome).
+
 ## 1.1.1 - 2026-12-26
 
 - New icon to match the name: a film frame being slurped up a straw.
