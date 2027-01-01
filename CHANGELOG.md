@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.1 - 2027-01-01
+
+- Fixed: "Grab playing video" failed with "HTTP Error 416" on sites that send
+  the video only in small pieces.
+- Long error messages wrap inside the card and no longer show color codes.
+
 ## 1.3.0 - 2027-01-01
 
 - New **Grab playing video** button. It saves the file the page's own player is

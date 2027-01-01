@@ -458,3 +458,8 @@ body {
   height: 56px;
   margin: 0 auto 10px;
 }
+
+.error-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}

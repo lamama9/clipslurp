@@ -25,7 +25,8 @@ import uuid
 from urllib.parse import urlsplit
 
 import yt_dlp
-from yt_dlp.utils import DownloadCancelled, sanitize_filename
+from yt_dlp.networking import Request
+from yt_dlp.utils import DownloadCancelled, mimetype2ext, sanitize_filename
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_sock import Sock
@@ -299,6 +300,32 @@ def media_entry(media, page_url):
     }
 
 
+# Some media servers answer only range requests, a few MB at a time, the way a
+# browser's player asks. Plain servers that ignore ranges still work.
+MEDIA_CHUNK = 4 * 1024 * 1024
+
+
+def download_media(ydl, url, entry):
+    """Fetch a player's file directly, in ranges, without yt-dlp's page probe
+    (that probe asks for the whole file, which such servers refuse with 416).
+    """
+    ydl._apply_header_cookies(url)  # normally done by extract_info
+    with ydl.urlopen(Request(url, headers={"Range": "bytes=0-1023"})) as resp:
+        mime = (resp.headers.get("Content-Type") or "").split(";")[0].strip().lower()
+    if not mime.startswith(("video/", "audio/")) and mime != "application/octet-stream":
+        ydl.download([url])  # a playlist or something else yt-dlp must read
+        return
+    ext = mimetype2ext(mime) if mime != "application/octet-stream" else None
+    ydl.process_ie_result({
+        "id": entry["video_id"],
+        "title": entry["title"],
+        "url": url,
+        "ext": ext or "mp4",
+        "extractor": "clipslurp",
+        "extractor_key": "Clipslurp",
+    })
+
+
 def run_download(dl_id, url, media=None):
     """Download a page URL, or with `media` the exact file its player uses.
 
@@ -317,8 +344,10 @@ def run_download(dl_id, url, media=None):
         "no_warnings": True,
         "restrictfilenames": False,
         "js_runtimes": JS_RUNTIMES,
+        "color": "no_color",  # errors are shown in the panel
     }
     if media:
+        ydl_opts["http_chunk_size"] = MEDIA_CHUNK
         url = media["url"]
         name = sanitize_filename(entry["title"])[:150].replace("%", "%%")
         ydl_opts["outtmpl"] = os.path.join(
@@ -334,7 +363,10 @@ def run_download(dl_id, url, media=None):
         ydl_opts.update(cookie_options())
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
+            if media:
+                download_media(ydl, url, entry)
+            else:
+                ydl.download([url])
         entry.update(status="done", percent=100, speed=None, eta=None)
         if not entry.get("filepath"):
             found = find_existing_file(entry.get("video_id"))
