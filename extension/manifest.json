@@ -1,11 +1,12 @@
 {
   "manifest_version": 3,
   "name": "Clipslurp",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Grab the video on the current tab through a local yt-dlp server, with live progress and thumbnails.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEArcITWEEjI9w0R7Idrr0X74haKYdoMQa69ecmzoKVl87f1SwUrDLgt3o6WqGoY4VrVXOcGH133lUXeKpfj6v/AK98OTTbtKP4YH4AQ6KvWyw3ttYj+6lS+voB/vQdtuDhpErmVw/tT40jiZZT/ntuACK2a2mvOnWfqLm1xikgYgsFMJ/2xUdzfoN/cWHpeEUNiBJ4HFxWs1UsjLR9gB6WTdno3mazg3CagWudBKf51jfmwe+NEW0HBZbKnOwpWUJFJs0SaEqehtgTs7yb5024GQQI5EBNWA4MpKgIe6NGamfnMAP0ZQjZN0xwOANAe4sf+XU7yqOF+kx6utbqg/SoLQIDAQAB",
-  "permissions": ["activeTab", "tabs", "sidePanel", "storage", "clipboardRead", "nativeMessaging"],
+  "permissions": ["activeTab", "tabs", "sidePanel", "storage", "clipboardRead", "nativeMessaging", "scripting", "cookies"],
   "host_permissions": ["http://127.0.0.1:5000/*", "http://localhost:5000/*"],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "background": {
     "service_worker": "background.js"
   },

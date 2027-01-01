@@ -7,6 +7,7 @@ const serverWarning = document.getElementById("server-warning");
 const urlInput = document.getElementById("url-input");
 const addBtn = document.getElementById("add-btn");
 const grabTabBtn = document.getElementById("grab-tab-btn");
+const grabPlayingBtn = document.getElementById("grab-playing-btn");
 const pasteNowBtn = document.getElementById("paste-now-btn");
 const clipboardWatchBtn = document.getElementById("clipboard-watch-btn");
 const settingsToggleBtn = document.getElementById("settings-toggle-btn");
@@ -212,7 +213,7 @@ function escapeHtml(str) {
   return div.innerHTML;
 }
 
-async function submitUrl(url) {
+async function submitUrl(url, media) {
   if (!url) return;
 
   // Show something instantly instead of waiting on the server round-trip
@@ -221,7 +222,7 @@ async function submitUrl(url) {
   downloadsById[tempId] = {
     id: tempId,
     url,
-    title: url,
+    title: (media && media.title) || url,
     thumbnail: null,
     status: "checking",
     percent: 0,
@@ -233,7 +234,7 @@ async function submitUrl(url) {
     const res = await fetch(`${SERVER_HTTP}/api/download`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, media }),
     });
     const data = await res.json().catch(() => ({}));
     delete downloadsById[tempId];
@@ -268,6 +269,64 @@ urlInput.addEventListener("keydown", (e) => {
 grabTabBtn.addEventListener("click", async () => {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (tab && tab.url) submitUrl(tab.url);
+});
+
+// --- Grab the file the page's player is using right now ---
+// For players yt-dlp can't find from the page URL, such as ones that receive
+// a short-lived link only after you log in and press play.
+
+// Runs inside the page.
+function findPlayingMedia() {
+  const players = [...document.querySelectorAll("video, audio")].filter((m) => m.currentSrc);
+  const area = (m) => m.clientWidth * m.clientHeight;
+  players.sort((a, b) => a.paused - b.paused || area(b) - area(a));
+  const m = players[0];
+  if (!m) return null;
+  return {
+    url: m.currentSrc,
+    title: m.getAttribute("aria-label") || m.title || document.title,
+    thumbnail: m.poster || null,
+    user_agent: navigator.userAgent,
+  };
+}
+
+grabPlayingBtn.addEventListener("click", async () => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !/^https?:/.test(tab.url || "")) {
+    alert("Open the page with the video first.");
+    return;
+  }
+  try {
+    const { origin, hostname, protocol } = new URL(tab.url);
+    // Match patterns have no port. Chrome asks once per site.
+    const granted = await chrome.permissions.request({ origins: [`${protocol}//${hostname}/*`] });
+    if (!granted) return;
+
+    const [{ result: media }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      func: findPlayingMedia,
+    });
+    if (!media) {
+      alert("No video has started on this page. Press play, then try again.");
+      return;
+    }
+    if (!/^https?:/.test(media.url)) {
+      alert(
+        "This player isn't showing a downloadable file right now.\n\n" +
+        "If an intro is playing, skip it and try again once the video itself starts. " +
+        "Otherwise try \"Grab current tab\"."
+      );
+      return;
+    }
+    // Only the site you're on gets its own cookies back, never another host.
+    if (new URL(media.url).origin === origin) {
+      const cookies = await chrome.cookies.getAll({ url: media.url });
+      media.cookie = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+    }
+    await submitUrl(tab.url, media);
+  } catch (e) {
+    alert(`Could not read the player on this page: ${e.message}`);
+  }
 });
 
 // --- Clipboard: manual "read now" button (always reliable, user gesture) ---
@@ -429,6 +488,7 @@ function applyCookiesUi(useCookies, browser) {
 
 useCookiesCheckbox.addEventListener("change", () => {
   cookiesBrowserRow.hidden = !useCookiesCheckbox.checked;
+  saveCookiesBtn.click(); // ticking the box alone used to change nothing
 });
 
 settingsToggleBtn.addEventListener("click", async () => {

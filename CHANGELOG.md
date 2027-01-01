@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.0 - 2027-01-01
+
+- New **Grab playing video** button. It saves the file the page's own player is
+  using, with your login on that site. Use it where "Grab current tab" finds no
+  video, such as members' areas that hand out a link only after you press play.
+  Chrome asks for access once per site.
+- Fixed: ticking "Use browser cookies" did nothing until you also clicked Save.
+- Fixed: browser cookies were used for the download but not for reading the
+  page first, so login-only pages still failed.
+
 ## 1.2.0 - 2027-01-01
 
 - Added optional **browser cookies** support (Settings → Use browser cookies).

@@ -12,6 +12,8 @@ yt-dlp supports.
 - **One shortcut.** Press `Ctrl+Shift+S` (`Command+Shift+S` on Mac) on a video page.
 - **Other ways to grab.** Paste a link, grab the current tab, or let the panel
   pick up links from your clipboard while it has focus.
+- **Grab playing video** saves what the page's player is using, for sites that
+  need a login or that yt-dlp can't read.
 - **Live progress** with thumbnail, speed and time left, and a Stop button.
 - **No duplicates.** A video already in your download folder isn't fetched again.
 - **Click to open** a finished video in your default player.
@@ -78,7 +80,7 @@ require login). To change the shortcut, open `chrome://extensions/shortcuts`.
 | The server window closes immediately | Run `python server/server.py` in a terminal to see the error. |
 | A site stopped working | Update yt-dlp: `python -m pip install -U "yt-dlp[default]"`, then restart the server. |
 | Video and audio aren't merged | Check that `ffmpeg -version` works in a terminal. |
-| A private / members-only video fails | Open Settings (⚙) and enable **Use browser cookies**. Pick the browser you are logged in with. On Windows you may need to fully quit the browser first (cookie DB lock). |
+| A private / members-only video fails | Start the video (skip any intro) and click **Grab playing video**. **Use browser cookies** in Settings (⚙) also helps on sites yt-dlp supports, but on Windows it usually works only with Firefox. |
 
 ## How it works
 

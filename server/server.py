@@ -13,6 +13,7 @@ Videos are saved to ~/Downloads/clipslurp by default. Change it
 from the extension's Settings, or edit settings.json next to this file.
 """
 
+import hashlib
 import json
 import os
 import platform
@@ -21,9 +22,10 @@ import threading
 import time
 import urllib.request
 import uuid
+from urllib.parse import urlsplit
 
 import yt_dlp
-from yt_dlp.utils import DownloadCancelled
+from yt_dlp.utils import DownloadCancelled, sanitize_filename
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from flask_sock import Sock
@@ -271,7 +273,38 @@ def make_postprocessor_hook(dl_id):
     return hook
 
 
-def run_download(dl_id, url):
+def cookie_options():
+    """yt-dlp options for the "Use browser cookies" setting."""
+    if not CONFIG.get("use_browser_cookies"):
+        return {}
+    return {"cookiesfrombrowser": ((CONFIG.get("cookies_browser") or "chrome").lower(),)}
+
+
+def media_entry(media, page_url):
+    """Describe a file the page's own player is already using.
+
+    The ID can't come from the file name (many sites call every file the same
+    thing) nor from the query string (signed links change it every time).
+    """
+    title = (media.get("title") or "").strip() or "video"
+    parts = urlsplit(media["url"])
+    key = f"{parts.netloc}{parts.path}|{title}"
+    return {
+        "url": page_url,
+        "title": title,
+        "thumbnail": media.get("thumbnail"),
+        "site": parts.hostname,
+        "video_id": hashlib.sha1(key.encode("utf-8")).hexdigest()[:12],
+        "startedAt": time.time(),
+    }
+
+
+def run_download(dl_id, url, media=None):
+    """Download a page URL, or with `media` the exact file its player uses.
+
+    `media` can hold session cookies, so it must never be put in the entry:
+    entries are broadcast to the panel.
+    """
     entry = downloads[dl_id]
     ydl_opts = {
         "outtmpl": os.path.join(CONFIG["download_dir"], "%(title).150B [%(id)s].%(ext)s"),
@@ -285,10 +318,20 @@ def run_download(dl_id, url):
         "restrictfilenames": False,
         "js_runtimes": JS_RUNTIMES,
     }
-    if CONFIG.get("use_browser_cookies"):
-        browser = (CONFIG.get("cookies_browser") or "chrome").lower()
-        # yt-dlp accepts a tuple: (browser_name,) or (browser_name, profile, keyring, ...)
-        ydl_opts["cookiesfrombrowser"] = (browser,)
+    if media:
+        url = media["url"]
+        name = sanitize_filename(entry["title"])[:150].replace("%", "%%")
+        ydl_opts["outtmpl"] = os.path.join(
+            CONFIG["download_dir"].replace("%", "%%"), f"{name} [{entry['video_id']}].%(ext)s"
+        )
+        headers = {
+            "Referer": entry["url"],
+            "User-Agent": media.get("user_agent"),
+            "Cookie": media.get("cookie"),  # yt-dlp scopes this to the media host
+        }
+        ydl_opts["http_headers"] = {k: v for k, v in headers.items() if v}
+    else:
+        ydl_opts.update(cookie_options())
     try:
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             ydl.download([url])
@@ -370,41 +413,46 @@ def start_download():
     url = (data.get("url") or "").strip()
     if not url:
         return jsonify({"error": "No URL provided."}), 400
+    media = data.get("media") or None
+    if media and not str(media.get("url") or "").startswith(("http://", "https://")):
+        return jsonify({"error": "That player has no downloadable file."}), 400
 
     # Everything that decides whether this is a duplicate happens inside
     # one lock, held from before metadata extraction until after the new
     # entry (if any) is registered. That's what makes it impossible for
     # a second, near-simultaneous request to sneak past the check.
     with download_request_lock:
-        try:
-            with yt_dlp.YoutubeDL(
-                {
-                    "quiet": True,
-                    "no_warnings": True,
-                    "skip_download": True,
-                    "noplaylist": True,
-                    "js_runtimes": JS_RUNTIMES,
-                }
-            ) as ydl:
-                meta = ydl.extract_info(url, download=False)
-        except Exception as exc:
-            return jsonify({"error": f"Could not read that URL: {exc}"}), 400
+        if media:
+            base_entry = media_entry(media, url)
+        else:
+            try:
+                with yt_dlp.YoutubeDL(
+                    {
+                        "quiet": True,
+                        "no_warnings": True,
+                        "skip_download": True,
+                        "noplaylist": True,
+                        "js_runtimes": JS_RUNTIMES,
+                        **cookie_options(),
+                    }
+                ) as ydl:
+                    meta = ydl.extract_info(url, download=False)
+            except Exception as exc:
+                return jsonify({"error": f"Could not read that URL: {exc}"}), 400
+            base_entry = {
+                "url": url,
+                "title": meta.get("title") or url,
+                "thumbnail": meta.get("thumbnail"),
+                "site": meta.get("extractor_key"),
+                "video_id": meta.get("id"),
+                "startedAt": time.time(),
+            }
 
-        video_id = meta.get("id")
-        extractor = meta.get("extractor_key")
-
-        active = find_active_duplicate(video_id, extractor, url)
+        video_id = base_entry["video_id"]
+        # One page can hold many players, so its URL doesn't identify a media grab.
+        active = find_active_duplicate(video_id, base_entry["site"], None if media else url)
         if active:
             return jsonify(active)
-
-        base_entry = {
-            "url": url,
-            "title": meta.get("title") or url,
-            "thumbnail": meta.get("thumbnail"),
-            "site": extractor,
-            "video_id": video_id,
-            "startedAt": time.time(),
-        }
 
         existing_path = find_existing_file(video_id)
         if existing_path:
@@ -438,7 +486,7 @@ def start_download():
     # step above.
     broadcast({"type": "progress", "download": entry})
     if entry["status"] == "starting":
-        thread = threading.Thread(target=run_download, args=(dl_id, url), daemon=True)
+        thread = threading.Thread(target=run_download, args=(dl_id, url, media), daemon=True)
         thread.start()
 
     return jsonify(entry)
