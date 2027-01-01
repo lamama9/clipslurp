@@ -192,7 +192,7 @@ def find_active_duplicate(video_id, extractor, url):
     Must be called while holding download_request_lock.
     """
     for entry in downloads.values():
-        if entry.get("status") not in ("starting", "downloading", "processing"):
+        if entry.get("status") not in ("queued", "starting", "downloading", "processing"):
             continue
         same_video = video_id and entry.get("video_id") == video_id and entry.get("site") == extractor
         same_url = entry.get("url") == url
@@ -304,6 +304,17 @@ def media_entry(media, page_url):
 # browser's player asks. Plain servers that ignore ranges still work.
 MEDIA_CHUNK = 4 * 1024 * 1024
 
+# "Grab all videos" can add dozens at once. The rest wait their turn, which is
+# kinder to the site and to your connection.
+media_slots = threading.Semaphore(2)
+
+
+def wait_for_slot(dl_id):
+    while not media_slots.acquire(timeout=0.5):
+        event = cancel_events.get(dl_id)
+        if event and event.is_set():
+            raise DownloadCancelled("Stopped by user")
+
 
 def download_media(ydl, url, entry):
     """Fetch a player's file directly, in ranges, without yt-dlp's page probe
@@ -361,7 +372,14 @@ def run_download(dl_id, url, media=None):
         ydl_opts["http_headers"] = {k: v for k, v in headers.items() if v}
     else:
         ydl_opts.update(cookie_options())
+    has_slot = False
     try:
+        if media:
+            wait_for_slot(dl_id)
+            has_slot = True
+            if entry["status"] == "queued":
+                entry["status"] = "starting"
+                broadcast({"type": "progress", "download": entry})
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             if media:
                 download_media(ydl, url, entry)
@@ -378,6 +396,8 @@ def run_download(dl_id, url, media=None):
     except Exception as exc:  # yt-dlp raises many custom exception types
         entry.update(status="error", error=str(exc))
     finally:
+        if has_slot:
+            media_slots.release()
         cancel_events.pop(dl_id, None)
     broadcast({"type": "progress", "download": entry})
 
@@ -503,7 +523,7 @@ def start_download():
             entry = {
                 **base_entry,
                 "id": dl_id,
-                "status": "starting",
+                "status": "queued" if media else "starting",
                 "percent": 0,
                 "speed": None,
                 "eta": None,
@@ -517,7 +537,7 @@ def start_download():
     # to keep the request lock held any longer than the check+register
     # step above.
     broadcast({"type": "progress", "download": entry})
-    if entry["status"] == "starting":
+    if entry["status"] in ("queued", "starting"):
         thread = threading.Thread(target=run_download, args=(dl_id, url, media), daemon=True)
         thread.start()
 
@@ -529,7 +549,7 @@ def cancel_download(dl_id):
     entry = downloads.get(dl_id)
     if not entry:
         return jsonify({"error": "Unknown download."}), 404
-    if entry.get("status") not in ("starting", "downloading", "processing"):
+    if entry.get("status") not in ("queued", "starting", "downloading", "processing"):
         return jsonify({"error": "This download isn't active."}), 400
 
     event = cancel_events.setdefault(dl_id, threading.Event())

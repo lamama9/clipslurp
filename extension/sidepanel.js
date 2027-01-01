@@ -8,6 +8,7 @@ const urlInput = document.getElementById("url-input");
 const addBtn = document.getElementById("add-btn");
 const grabTabBtn = document.getElementById("grab-tab-btn");
 const grabPlayingBtn = document.getElementById("grab-playing-btn");
+const grabAllBtn = document.getElementById("grab-all-btn");
 const pasteNowBtn = document.getElementById("paste-now-btn");
 const clipboardWatchBtn = document.getElementById("clipboard-watch-btn");
 const settingsToggleBtn = document.getElementById("settings-toggle-btn");
@@ -79,6 +80,7 @@ function formatEta(seconds) {
 
 const STATUS_LABEL = {
   checking: "Checking link…",
+  queued: "Waiting its turn",
   starting: "Starting…",
   downloading: "Downloading",
   processing: "Finishing up",
@@ -89,7 +91,7 @@ const STATUS_LABEL = {
   error: "Failed",
 };
 
-const ACTIVE_STATUSES = ["starting", "downloading", "processing", "cancelling"];
+const ACTIVE_STATUSES = ["queued", "starting", "downloading", "processing", "cancelling"];
 
 function render() {
   const items = Object.values(downloadsById).sort(
@@ -275,6 +277,32 @@ grabTabBtn.addEventListener("click", async () => {
 // For players yt-dlp can't find from the page URL, such as ones that receive
 // a short-lived link only after you log in and press play.
 
+// Runs inside the page first, so the two functions below can use it.
+// Order: the player's own poster, the picture on the video's card in the
+// page, then a frame of the video itself.
+function installThumbnailFinder() {
+  globalThis.clipslurpThumbnail = (media, title, card) => {
+    if (media.poster) return media.poster;
+    if (!card) {
+      const heading = [...document.querySelectorAll("h1, h2, h3, h4")].find(
+        (h) => h.innerText.trim() === title && h.closest("li, article")?.querySelector("img")
+      );
+      card = heading?.closest("li, article");
+    }
+    const img = card?.querySelector("img");
+    if (img && /^https?:/.test(img.currentSrc || img.src)) return img.currentSrc || img.src;
+    try {
+      const canvas = document.createElement("canvas");
+      canvas.width = 320;
+      canvas.height = Math.round((320 * media.videoHeight) / media.videoWidth);
+      canvas.getContext("2d").drawImage(media, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL("image/jpeg", 0.7);
+    } catch (e) {
+      return null; // audio, nothing decoded yet, or a video from another site
+    }
+  };
+}
+
 // Runs inside the page.
 function findPlayingMedia() {
   const players = [...document.querySelectorAll("video, audio")].filter((m) => m.currentSrc);
@@ -282,30 +310,138 @@ function findPlayingMedia() {
   players.sort((a, b) => a.paused - b.paused || area(b) - area(a));
   const m = players[0];
   if (!m) return null;
+  const title = m.getAttribute("aria-label") || m.title || document.title;
   return {
     url: m.currentSrc,
-    title: m.getAttribute("aria-label") || m.title || document.title,
-    thumbnail: m.poster || null,
+    title,
+    thumbnail: clipslurpThumbnail(m, title),
     user_agent: navigator.userAgent,
   };
 }
 
-grabPlayingBtn.addEventListener("click", async () => {
+// Runs inside the page. Opens every video the way a person would, and notes
+// the file each one plays. Only real buttons with a "watch" label are clicked.
+async function collectAllVideos() {
+  const WATCH = /^[\s▶►⏵]*(play|watch|play video|watch video|watch now|לצפייה|צפייה|צפו|נגן|הפעלה)[\s▶►⏵]*$/i;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const buttons = () =>
+    [...document.querySelectorAll("button, [role=button]")].filter((b) => {
+      const label = b.innerText.trim() || b.getAttribute("aria-label") || "";
+      return WATCH.test(label) && b.getClientRects().length && !b.disabled && !b.closest("form");
+    });
+  const srcOf = (v) => v.currentSrc || v.src;
+  const found = new Map();
+  const add = (v, heading, card) => {
+    const url = new URL(srcOf(v));
+    const title = v.getAttribute("aria-label") || v.title || heading || document.title;
+    // Signed links differ on every request, so the query isn't part of the key.
+    const key = `${url.origin}${url.pathname}|${title}`;
+    found.set(key, {
+      url: url.href,
+      title,
+      thumbnail: clipslurpThumbnail(v, title, card),
+      user_agent: navigator.userAgent,
+    });
+  };
+
+  for (const v of document.querySelectorAll("video")) {
+    if (/^https?:/.test(srcOf(v))) add(v);
+  }
+
+  let missed = 0;
+  const total = buttons().length;
+  for (let i = 0; i < total; i++) {
+    const button = buttons()[i]; // looked up again: the page may have redrawn
+    if (!button) break;
+    const card = button.closest("li, article, section");
+    const heading = card?.querySelector("h1, h2, h3, h4")?.innerText.trim();
+    const before = new Map([...document.querySelectorAll("video")].map((v) => [v, srcOf(v)]));
+    const skipped = new Set();
+    button.click();
+
+    let video = null;
+    for (const end = Date.now() + 12000; !video && Date.now() < end; ) {
+      await sleep(150);
+      for (const v of document.querySelectorAll("video")) {
+        const src = srcOf(v);
+        if (!src || before.get(v) === src) continue;
+        if (/^https?:/.test(src)) {
+          video = v;
+          break;
+        }
+        // An intro held in memory: tell the page it ended, so it moves on.
+        if (src.startsWith("blob:") && !skipped.has(v)) {
+          skipped.add(v);
+          v.dispatchEvent(new Event("ended"));
+        }
+      }
+    }
+    if (video) {
+      video.pause();
+      add(video, heading, card);
+    } else {
+      missed++;
+    }
+  }
+  return { videos: [...found.values()], missed };
+}
+
+// The active tab, once Chrome has let us read its site. Null if it can't be used.
+async function openableTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab || !/^https?:/.test(tab.url || "")) {
     alert("Open the page with the video first.");
-    return;
+    return null;
   }
-  try {
-    const { origin, hostname, protocol } = new URL(tab.url);
-    // Match patterns have no port. Chrome asks once per site.
-    const granted = await chrome.permissions.request({ origins: [`${protocol}//${hostname}/*`] });
-    if (!granted) return;
+  const { hostname, protocol } = new URL(tab.url);
+  // Match patterns have no port. Chrome asks once per site.
+  const granted = await chrome.permissions.request({ origins: [`${protocol}//${hostname}/*`] });
+  return granted ? tab : null;
+}
 
-    const [{ result: media }] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: findPlayingMedia,
-    });
+async function runInTab(tab, func) {
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: installThumbnailFinder });
+  const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func });
+  return result;
+}
+
+async function submitMedia(tab, media) {
+  // Only the site you're on gets its own cookies back, never another host.
+  if (new URL(media.url).origin === new URL(tab.url).origin) {
+    const cookies = await chrome.cookies.getAll({ url: media.url });
+    media.cookie = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
+  }
+  await submitUrl(tab.url, media);
+}
+
+grabAllBtn.addEventListener("click", async () => {
+  const label = grabAllBtn.textContent;
+  try {
+    const tab = await openableTab();
+    if (!tab) return;
+    grabAllBtn.disabled = true;
+    grabAllBtn.textContent = "Opening each video… leave the tab open";
+    const { videos, missed } = await runInTab(tab, collectAllVideos);
+    if (!videos.length) {
+      alert("No videos found on this page. If it needs a login, log in first.");
+      return;
+    }
+    const note = missed ? `\n\n${missed} more didn't open and will be skipped.` : "";
+    if (!confirm(`Found ${videos.length} video(s). Download them all?${note}`)) return;
+    for (const media of videos) await submitMedia(tab, media);
+  } catch (e) {
+    alert(`Could not read the videos on this page: ${e.message}`);
+  } finally {
+    grabAllBtn.disabled = false;
+    grabAllBtn.textContent = label;
+  }
+});
+
+grabPlayingBtn.addEventListener("click", async () => {
+  try {
+    const tab = await openableTab();
+    if (!tab) return;
+    const media = await runInTab(tab, findPlayingMedia);
     if (!media) {
       alert("No video has started on this page. Press play, then try again.");
       return;
@@ -318,12 +454,7 @@ grabPlayingBtn.addEventListener("click", async () => {
       );
       return;
     }
-    // Only the site you're on gets its own cookies back, never another host.
-    if (new URL(media.url).origin === origin) {
-      const cookies = await chrome.cookies.getAll({ url: media.url });
-      media.cookie = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
-    }
-    await submitUrl(tab.url, media);
+    await submitMedia(tab, media);
   } catch (e) {
     alert(`Could not read the player on this page: ${e.message}`);
   }

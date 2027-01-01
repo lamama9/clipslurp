@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 - 2027-01-01
+
+- New **Grab all videos on page** button. It opens each video on the page in
+  turn, skips intros, asks once, then downloads them two at a time. Videos you
+  already have are skipped, so you can press it again after an interruption.
+- Cards for grabbed players now show a thumbnail: the picture from the page, or
+  a frame of the video.
+
 ## 1.3.1 - 2027-01-01
 
 - Fixed: "Grab playing video" failed with "HTTP Error 416" on sites that send

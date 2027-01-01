@@ -14,6 +14,7 @@ yt-dlp supports.
   pick up links from your clipboard while it has focus.
 - **Grab playing video** saves what the page's player is using, for sites that
   need a login or that yt-dlp can't read.
+- **Grab all videos on page** opens each one in turn and queues them all.
 - **Live progress** with thumbnail, speed and time left, and a Stop button.
 - **No duplicates.** A video already in your download folder isn't fetched again.
 - **Click to open** a finished video in your default player.
